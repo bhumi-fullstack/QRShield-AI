@@ -82,6 +82,25 @@ st.markdown("""
     border-radius: 12px;
 }
 
+[data-testid="stMetric"] {
+    padding: 18px 20px !important;
+    min-height: 112px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    box-sizing: border-box;
+}
+
+[data-testid="stMetricLabel"] {
+    margin-bottom: 8px !important;
+    line-height: 1.4 !important;
+}
+
+[data-testid="stMetricValue"] {
+    line-height: 1.3 !important;
+    overflow-wrap: anywhere;
+}
+
 [data-testid="stMetricLabel"],
 [data-testid="stMetricValue"] {
     color: var(--text) !important;
