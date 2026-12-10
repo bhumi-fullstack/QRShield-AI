@@ -77,7 +77,8 @@ def extract_features(url):
         "path_depth": len([p for p in parsed.path.split("/") if p]),
         "query_length": len(parsed.query),
         "suspicious_words": int(any(
-            word in url for word in SUSPICIOUS_WORDS
+            word in (hostname + parsed.query).lower()
+            for word in SUSPICIOUS_WORDS
         )),
         "domain_digit_count": sum(c.isdigit() for c in normalized_hostname),
         "domain_hyphen_count": normalized_hostname.count("-"),
@@ -150,9 +151,16 @@ def analyze_url_security(url):
         hostname + parsed.path + parsed.query
     ).lower()
 
+    is_official_github_login = (
+        parsed.scheme.lower() == "https"
+        and (parsed.hostname or "").lower() == "github.com"
+        and parsed.path.rstrip("/") == "/login"
+    )
+
     matched_words = [
         word for word in SUSPICIOUS_WORDS
         if word in full_url_text
+        and not (is_official_github_login and word == "login")
     ]
 
     if matched_words:

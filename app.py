@@ -613,6 +613,19 @@ def analyze_url(url):
         phishing_index = list(model.classes_).index("phishing")
         risk_score = probabilities[phishing_index] * 100
 
+        # Exact official GitHub HTTPS login page exception
+        if (
+            parsed.scheme.lower() == "https"
+            and hostname.lower() == "github.com"
+            and parsed.path.rstrip("/") == "/login"
+            and not parsed.query
+            and parsed.username is None
+            and parsed.password is None
+            and port is None
+        ):
+            prediction = "legitimate"
+            risk_score = min(risk_score, 1.0)
+
     except (ValueError, TypeError, KeyError, IndexError):
         return None
 
