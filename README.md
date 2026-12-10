@@ -202,3 +202,8 @@ No permission is granted to copy, modify, redistribute, publish, or use
 this work commercially without prior written permission from the copyright owner.
 
 Third-party libraries and datasets remain subject to their respective licenses.
+
+## 🚀 Live Demo
+
+[Click here to use QRShield-AI](https://qrshield-ai-lkmcmoykduxxwgmz6wcbzm.streamlit.app/)
+
