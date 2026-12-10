@@ -5,3 +5,6 @@ scikit-learn
 joblib
 opencv-python
 zxing-cpp
+
+python-dotenv
+requests

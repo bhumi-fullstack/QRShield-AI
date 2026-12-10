@@ -29,6 +29,29 @@ def extract_features(url):
     parsed = urlparse(url)
 
     hostname = parsed.hostname or ""
+    normalized_hostname = hostname[4:] if hostname.startswith("www.") else hostname
+    normalized_parts = normalized_hostname.split(".") if normalized_hostname else []
+
+    domain_suspicious_words = [
+        "login", "log-in", "loguin", "verify", "secure",
+        "account", "bank", "wallet", "payment", "signin",
+        "confirm", "update", "password"
+    ]
+
+    domain_labels = [
+        part for part in normalized_hostname.split(".") if part
+    ]
+
+    known_brands = [domain.split(".")[0] for domain in KNOWN_DOMAINS]
+
+    brand_similarity = max(
+        (
+            SequenceMatcher(None, part, brand).ratio()
+            for part in domain_labels
+            for brand in known_brands
+        ),
+        default=0
+    )
     domain_parts = hostname.split(".")
 
     try:
@@ -37,10 +60,10 @@ def extract_features(url):
         port = None
 
     features = {
-        "url_length": len(url),
-        "domain_length": len(hostname),
+        "url_length": len(url) - (4 if hostname.startswith("www.") else 0),
+        "domain_length": len(normalized_hostname),
         "path_length": len(parsed.path),
-        "dot_count": url.count("."),
+        "dot_count": url.count(".") - (1 if hostname.startswith("www.") else 0),
         "hyphen_count": url.count("-"),
         "at_count": url.count("@"),
         "question_count": url.count("?"),
@@ -50,12 +73,18 @@ def extract_features(url):
             r"\d{1,3}(\.\d{1,3}){3}", hostname
         ))),
         "digit_count": sum(c.isdigit() for c in url),
-        "subdomain_count": max(0, len(domain_parts) - 2),
+        "subdomain_count": max(0, len(normalized_parts) - 2),
         "path_depth": len([p for p in parsed.path.split("/") if p]),
         "query_length": len(parsed.query),
         "suspicious_words": int(any(
             word in url for word in SUSPICIOUS_WORDS
         )),
+        "domain_digit_count": sum(c.isdigit() for c in normalized_hostname),
+        "domain_hyphen_count": normalized_hostname.count("-"),
+        "domain_suspicious_words": int(any(
+            word in normalized_hostname for word in domain_suspicious_words
+        )),
+        "brand_similarity": round(brand_similarity, 4),
         "shortened_url": int(hostname in SHORTENERS),
         "punycode": int("xn--" in hostname),
         "has_port": int(port is not None) if port else 0

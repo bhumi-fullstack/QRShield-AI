@@ -19,3 +19,55 @@ test_qr.png
 /QRShield-AI/
 
 /QRShield-AI/
+# Generated training data
+dataset/extracted_features.csv
+dataset/extracted_features_cleaned.csv
+
+# Backup files
+*.backup
+*.bak
+*_before_*.py
+*_before_*.pkl
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Temporary debugging scripts
+add_domain_check.py
+analyze_false_negatives.py
+check_model_compatibility.py
+check_url_conflicts.py
+clean_dataset.py
+compare_domain_characters.py
+compare_model_errors.py
+compare_new_features.py
+create_conflict_report.py
+domain_structure_analysis.py
+evaluate_domain_split.py
+evaluate_reduced.py
+extract_cleaned_features.py
+feature_importance.py
+fix_domain.py
+inspect_missed_urls.py
+test_character_model.py
+test_domain_characters.py
+test_feature_bias.py
+test_https_bias.py
+test_urls.py
+
+# Experimental and backup files
+app.py.security_backup
+dataset/*backup.csv
+dataset/*before_fix.csv
+dataset/*report.csv
+dataset/*comparison.csv
+dataset/*features_fn.csv
+model/*no_subdomain.pkl
+utils/*backup*
+
+# Additional generated files
+dataset/download_dataset.py
+dataset/feature_importance.csv
+dataset/phishing_urls_cleaned.csv
+reports/

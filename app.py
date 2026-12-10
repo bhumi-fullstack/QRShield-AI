@@ -1,4 +1,8 @@
-﻿import streamlit as st
+import os
+import base64
+import requests
+from dotenv import load_dotenv
+import streamlit as st
 from pathlib import Path
 import pandas as pd
 import joblib
@@ -8,6 +12,7 @@ import zxingcpp
 
 from urllib.parse import urlparse
 from utils.feature_extraction import extract_features, analyze_url_security, KNOWN_DOMAINS
+load_dotenv()
 
 st.set_page_config(
     page_title="QRShield AI",
@@ -491,6 +496,77 @@ def check_domain_reputation(url):
     return None
 
 
+def check_virustotal_reputation(url):
+    api_key = os.getenv("VIRUSTOTAL_API_KEY")
+
+    if not api_key:
+        return {"status": "no_api_key"}
+
+    url = url.strip()
+
+    if not urlparse(url).scheme:
+        url = "https://" + url
+
+    try:
+        parsed = urlparse(url)
+
+        if parsed.scheme not in ("http", "https") or not parsed.hostname:
+            return {"status": "invalid_url"}
+
+        url_id = base64.urlsafe_b64encode(
+            url.encode("utf-8")
+        ).decode("utf-8").rstrip("=")
+
+        api_url = f"https://www.virustotal.com/api/v3/urls/{url_id}"
+
+        headers = {
+            "x-apikey": api_key,
+            "Accept": "application/json"
+        }
+
+        response = requests.get(
+            api_url,
+            headers=headers,
+            timeout=15
+        )
+
+        if response.status_code == 404:
+            return {"status": "not_found"}
+
+        if response.status_code == 401:
+            return {"status": "invalid_key"}
+
+        if response.status_code == 429:
+            return {"status": "rate_limit"}
+
+        if response.status_code == 403:
+            return {"status": "forbidden"}
+
+        response.raise_for_status()
+
+        data = response.json().get("data", {})
+        attributes = data.get("attributes", {})
+        stats = attributes.get("last_analysis_stats", {})
+
+        return {
+            "status": "success",
+            "malicious": stats.get("malicious", 0),
+            "suspicious": stats.get("suspicious", 0),
+            "harmless": stats.get("harmless", 0),
+            "undetected": stats.get("undetected", 0),
+            "total": sum(stats.values()),
+            "scan_date": attributes.get("last_analysis_date")
+        }
+
+    except requests.exceptions.Timeout:
+        return {"status": "timeout"}
+
+    except requests.exceptions.RequestException:
+        return {"status": "connection_error"}
+
+    except (ValueError, TypeError, AttributeError):
+        return {"status": "invalid_response"}
+
 def analyze_url(url):
     if not isinstance(url, str):
         return None
@@ -807,6 +883,56 @@ with url_tab:
                 display_analysis(manual_url)
 
 
+    st.caption(
+        "Live check uses VirusTotal's existing URL database. "
+        "Only check public/test URLs; queried URLs may be stored or shared."
+    )
+
+    if st.button(
+        "🌐 Check Live Reputation",
+        key="live_reputation"
+    ):
+        if not manual_url.strip():
+            st.warning("Please enter a URL first.")
+        else:
+            with st.spinner("Checking VirusTotal reputation..."):
+                vt_result = check_virustotal_reputation(manual_url)
+
+            status = vt_result["status"]
+
+            if status == "success":
+                st.subheader("VirusTotal Reputation Report")
+                col1, col2, col3, col4 = st.columns(4)
+                col1.metric("Malicious", vt_result["malicious"])
+                col2.metric("Suspicious", vt_result["suspicious"])
+                col3.metric("Harmless", vt_result["harmless"])
+                col4.metric("Undetected", vt_result["undetected"])
+
+                if vt_result["malicious"] > 0:
+                    st.error("VirusTotal detected this URL as malicious.")
+                elif vt_result["suspicious"] > 0:
+                    st.warning("Some engines flagged this URL as suspicious.")
+                else:
+                    st.success("No malicious detections reported in this result.")
+
+                st.caption(f"Total engine results: {vt_result['total']}")
+
+            elif status == "not_found":
+                st.info("No existing VirusTotal report found. The URL was not submitted for scanning.")
+            elif status == "no_api_key":
+                st.error("VirusTotal API key not found. Check your .env file.")
+            elif status == "invalid_key":
+                st.error("Invalid VirusTotal API key.")
+            elif status == "rate_limit":
+                st.warning("VirusTotal API rate limit reached. Try again later.")
+            elif status == "forbidden":
+                st.error("VirusTotal API access is forbidden for this key.")
+            elif status == "timeout":
+                st.warning("VirusTotal request timed out. Try again.")
+            elif status == "connection_error":
+                st.error("Could not connect to VirusTotal. Check your internet.")
+            else:
+                st.error("Unable to retrieve the VirusTotal report.")
 # Scan history
 st.divider()
 st.subheader("📋 Scan History")
@@ -847,6 +973,5 @@ st.divider()
 st.caption(
     "QRShield AI | AI-Based Phishing Detection | Final Year Project"
 )
-
 
 
