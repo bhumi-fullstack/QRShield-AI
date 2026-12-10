@@ -193,4 +193,12 @@ QRShield AI is developed as a cybersecurity learning and portfolio project. Its 
 
 **Project:** QRShield AI  
 **Category:** Cybersecurity / Machine Learning  
-**Application:** QR Code and URL Phishing Detection
+**Application:** QR Code and URL Phishing Detection## Copyright Notice
+
+Copyright (c) 2026 Bhumika. All rights reserved.
+
+This project and its original source code are protected by copyright.
+No permission is granted to copy, modify, redistribute, publish, or use
+this work commercially without prior written permission from the copyright owner.
+
+Third-party libraries and datasets remain subject to their respective licenses.
