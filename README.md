@@ -1,30 +1,37 @@
 ﻿# QRShield AI
-### AI-Based QR Code & URL Phishing Detection System
+### Explainable AI-Based QR Code & URL Phishing Detection System
 
 ## Overview
 
-QRShield AI is a Machine Learning-based web application that analyzes URLs extracted from QR code images and manually entered website links to identify potential phishing threats.
+QRShield AI is a Machine Learning-based cybersecurity web application designed to identify potentially suspicious URLs hidden inside QR codes or entered manually.
 
-It uses a trained Random Forest classifier and 18 URL-based features to generate predictions and phishing risk scores. The application also provides URL feature analysis, domain recognition, and persistent scan history.
+The application uses a trained Random Forest classifier and 18 URL-based features to predict whether a URL is potentially legitimate or phishing. It also performs additional rule-based security checks to highlight suspicious URL patterns and possible lookalike domains.
+
+QRShield AI provides a simple dashboard for QR scanning, URL analysis, risk assessment, and scan history management.
 
 ## Key Features
 
-- **QR Code Scanner:** Upload QR code images and decode their embedded URLs.
-- **Manual URL Scanner:** Enter and analyze website URLs.
-- **Machine Learning Detection:** Random Forest-based phishing and legitimate URL classification.
-- **Risk Score:** Display the model's estimated phishing probability.
-- **URL Feature Analysis:** Examine 18 characteristics of a URL.
-- **Domain Recognition:** Recognize selected well-known domains.
-- **Scan History:** Save previous scans in a local CSV file.
-- **Security Report:** Download scan history as a CSV report.
-- **Responsive Dashboard:** Dashboard styling for different screen sizes and themes.
+- **QR Code Scanner:** Upload QR code images and decode embedded URLs.
+- **Manual URL Scanner:** Enter website URLs for phishing analysis.
+- **Machine Learning Detection:** Random Forest classification of legitimate and phishing URLs.
+- **Phishing Risk Score:** Display the model-estimated phishing probability.
+- **URL Feature Analysis:** Examine 18 URL characteristics used by the ML model.
+- **Lookalike Domain Detection:** Identify some suspicious domains that resemble well-known domains.
+- **URL Shortener Detection:** Flag commonly used URL shortening services.
+- **Suspicious Pattern Detection:** Highlight suspicious keywords, IP-based URLs, unusual ports, embedded credentials, and other URL patterns.
+- **HTTPS Security Warning:** Warn when a URL uses HTTP instead of HTTPS.
+- **Domain Recognition:** Recognize selected well-known domains without treating recognition as proof of safety.
+- **Input Validation:** Validate URL inputs and QR image uploads.
+- **Scan History:** Store previous scan results in a local CSV file.
+- **CSV Report:** Download scan history for reporting.
+- **Responsive Dashboard:** Adapt the dashboard layout to different screen sizes.
 
 ## Technologies Used
 
 | Technology | Purpose |
 |---|---|
 | Python | Core programming |
-| Streamlit | Web application |
+| Streamlit | Web application and dashboard |
 | Pandas | Data processing |
 | NumPy | Numerical operations |
 | Scikit-learn | Machine Learning |
@@ -33,9 +40,11 @@ It uses a trained Random Forest classifier and 18 URL-based features to generate
 | ZXing-C++ | QR code decoding |
 | Joblib | Model persistence |
 
-## URL Features
+## Machine Learning Model
 
-The model uses 18 URL features:
+QRShield AI uses a Random Forest classifier trained on URL-based features.
+
+The model uses 18 features:
 
 1. URL length
 2. Domain length
@@ -55,6 +64,32 @@ The model uses 18 URL features:
 16. Shortened URL indicator
 17. Punycode indicator
 18. Port indicator
+
+### Model Evaluation
+
+The model was evaluated using a domain-separated train/test split to reduce overlap between domains in the training and testing datasets.
+
+- **Algorithm:** Random Forest Classifier
+- **Number of features:** 18
+- **Observed test accuracy:** 99.58%
+
+Evaluation results depend on the dataset and test conditions. They do not guarantee the same performance on newly encountered URLs.
+
+## Additional URL Security Checks
+
+Alongside machine learning predictions, the application performs rule-based URL security analysis.
+
+These checks include:
+
+- Detection of commonly used URL shorteners.
+- Identification of possible lookalike domains.
+- Detection of Punycode and internationalized domain indicators.
+- Identification of suspicious URL keywords.
+- Detection of IP-address-based URLs.
+- Warnings for insecure HTTP connections.
+- Detection of unusual ports and embedded credentials.
+
+These checks are heuristic-based. They do not perform live website reputation verification or a complete website security audit.
 
 ## Project Structure
 
@@ -81,7 +116,7 @@ QRShield-AI/
 └── README.md
 ```
 
-The application creates `scan_history.csv` automatically when scan results are saved. It is not required to be included in the repository.
+The application automatically creates `scan_history.csv` when scan results are saved. This file is not required in the repository.
 
 ## Installation and Setup
 
@@ -113,46 +148,46 @@ The application will open in your web browser.
 
 ## Model Training
 
-The project includes a Random Forest training script.
-
-To train the model using the extracted feature dataset:
+To train the Random Forest model using the extracted feature dataset:
 
 ```bash
 python train_model.py
 ```
 
-The training script uses `dataset/extracted_features.csv` and saves the trained model and feature names inside the `model/` directory.
+The training script uses `dataset/extracted_features.csv` and saves the trained model and feature names in the `model/` directory.
 
-The pre-trained model is already included for running the application without retraining.
+The pre-trained model is included so that the application can run without retraining.
 
-## Model Prediction
+## Model Predictions
 
 The model predicts one of two classes:
 
-- Legitimate
-- Phishing
+- **Legitimate**
+- **Phishing**
 
-The displayed risk score represents the model's estimated phishing probability. It is not a guarantee that a website is safe or malicious.
+The displayed risk score represents the model-estimated probability of phishing. It should be interpreted as an estimate, not a definitive security verdict.
 
 ## Limitations
 
-- False positive and false negative predictions are possible.
-- Recognition of a well-known domain does not guarantee that every URL on it is safe.
-- The application does not perform a complete website security audit.
-- Detection performance depends on the training dataset and model.
+- False-positive and false-negative predictions are possible.
+- A recognized domain does not guarantee that every URL on it is safe.
+- Lookalike detection uses heuristic checks and cannot identify every possible impersonation.
+- The application does not fetch or inspect the live content of unknown websites.
+- URL security checks do not replace professional security tools.
 - Newly created phishing URLs may not always be detected.
+- Model performance depends on the quality and coverage of the training dataset.
 
 ## Future Improvements
 
-- Integration with real-time threat intelligence sources.
+- Integration with trusted real-time threat intelligence sources.
 - Improved detection of previously unseen phishing URLs.
-- More explainable model visualizations.
+- More advanced domain impersonation detection.
 - Enhanced security analytics and reporting.
-- Further improvements to the dashboard experience.
+- Further improvements to dashboard usability.
 
 ## Disclaimer
 
-QRShield AI is developed as a cybersecurity learning and portfolio project. Its predictions are intended to assist in identifying potentially suspicious URLs and should not replace independent security verification.
+QRShield AI is developed as a cybersecurity learning and portfolio project. Its predictions and security warnings are intended to assist in identifying potentially suspicious URLs. They should not replace independent security verification or professional cybersecurity tools.
 
 ---
 

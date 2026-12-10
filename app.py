@@ -7,13 +7,13 @@ import numpy as np
 import zxingcpp
 
 from urllib.parse import urlparse
-from utils.feature_extraction import extract_features
+from utils.feature_extraction import extract_features, analyze_url_security, KNOWN_DOMAINS
 
 st.set_page_config(
     page_title="QRShield AI",
     page_icon="🛡️",
     layout="wide",
-    initial_sidebar_state="auto"
+    initial_sidebar_state="expanded"
 )
 
 # Responsive dashboard styling
@@ -331,7 +331,52 @@ section[data-testid="stSidebar"] * {
     .stApp h1 { font-size: 23px !important; }
     .stApp h2 { font-size: 19px !important; }
     .stApp h3 { font-size: 17px !important; }
-}</style>
+}
+/* FINAL DEVICE RESPONSIVE LAYOUT */
+
+/* Desktop / Laptop */
+@media (min-width: 1025px) {
+    [data-testid="stHorizontalBlock"] {
+        flex-direction: row !important;
+        flex-wrap: nowrap !important;
+    }
+
+    .block-container {
+        max-width: 100% !important;
+    }
+}
+
+/* Tablet */
+@media (min-width: 769px) and (max-width: 1024px) {
+    [data-testid="stHorizontalBlock"] {
+        flex-direction: row !important;
+        flex-wrap: wrap !important;
+    }
+
+    .block-container {
+        padding-left: 1.5rem !important;
+        padding-right: 1.5rem !important;
+    }
+}
+
+/* Mobile */
+@media (max-width: 768px) {
+    [data-testid="stHorizontalBlock"] {
+        flex-direction: column !important;
+    }
+
+    [data-testid="column"] {
+        width: 100% !important;
+        min-width: 100% !important;
+        flex: 1 1 100% !important;
+    }
+
+    .block-container {
+        padding: 1rem !important;
+    }
+}
+
+</style>
 """, unsafe_allow_html=True)
 
 
@@ -363,12 +408,35 @@ if "scan_history" not in st.session_state:
     st.session_state.scan_history = load_scan_history()
 
 
-# QR code decoder
-def decode_qr_image(image_bytes):
-    image_array = np.frombuffer(image_bytes, np.uint8)
-    image = cv2.imdecode(image_array, cv2.IMREAD_COLOR)
+# QR upload security limits
+MAX_QR_UPLOAD_BYTES = 5 * 1024 * 1024
+MAX_QR_IMAGE_PIXELS = 20_000_000
 
-    if image is None:
+
+# QR code decoder with input validation
+def decode_qr_image(image_bytes):
+    if not isinstance(image_bytes, (bytes, bytearray)):
+        return None
+
+    if not image_bytes or len(image_bytes) > MAX_QR_UPLOAD_BYTES:
+        return None
+
+    try:
+        image_array = np.frombuffer(image_bytes, np.uint8)
+        image = cv2.imdecode(image_array, cv2.IMREAD_COLOR)
+
+        if image is None:
+            return None
+
+        height, width = image.shape[:2]
+
+        if height <= 0 or width <= 0:
+            return None
+
+        if height * width > MAX_QR_IMAGE_PIXELS:
+            return None
+
+    except (ValueError, cv2.error):
         return None
 
     try:
@@ -379,84 +447,98 @@ def decode_qr_image(image_bytes):
     except Exception:
         pass
 
-    detector = cv2.QRCodeDetector()
+    try:
+        detector = cv2.QRCodeDetector()
 
-    for scale in [1, 1.5, 2, 3]:
-        resized = cv2.resize(
-            image,
-            None,
-            fx=scale,
-            fy=scale,
-            interpolation=cv2.INTER_NEAREST
-        )
+        for scale in [1, 1.5, 2, 3]:
+            resized = cv2.resize(
+                image,
+                None,
+                fx=scale,
+                fy=scale,
+                interpolation=cv2.INTER_NEAREST
+            )
 
-        padded = cv2.copyMakeBorder(
-            resized, 50, 50, 50, 50,
-            cv2.BORDER_CONSTANT,
-            value=(255, 255, 255)
-        )
+            padded = cv2.copyMakeBorder(
+                resized, 50, 50, 50, 50,
+                cv2.BORDER_CONSTANT,
+                value=(255, 255, 255)
+            )
 
-        data, points, _ = detector.detectAndDecode(padded)
+            data, points, _ = detector.detectAndDecode(padded)
 
-        if data:
-            return data
+            if data:
+                return data
 
-    return None
-
-
-# Domain recognition
-def check_domain_reputation(url):
-    host = (urlparse(url).hostname or "").lower()
-
-    known_domains = {
-        "google.com": "Google",
-        "t.me": "Telegram",
-        "telegram.org": "Telegram",
-        "youtube.com": "YouTube",
-        "youtu.be": "YouTube",
-        "github.com": "GitHub",
-        "microsoft.com": "Microsoft",
-        "facebook.com": "Facebook",
-        "instagram.com": "Instagram",
-        "whatsapp.com": "WhatsApp",
-        "linkedin.com": "LinkedIn"
-    }
-
-    for domain, name in known_domains.items():
-        if host == domain or host.endswith("." + domain):
-            return name
+    except cv2.error:
+        return None
 
     return None
 
 
 # URL analysis using existing ML model
+def check_domain_reputation(url):
+    try:
+        parsed = urlparse(url if "://" in url else "https://" + url)
+        hostname = (parsed.hostname or "").lower().rstrip(".")
+    except ValueError:
+        return None
+
+    for domain in KNOWN_DOMAINS:
+        if hostname == domain or hostname.endswith("." + domain):
+            return domain
+
+    return None
+
+
 def analyze_url(url):
+    if not isinstance(url, str):
+        return None
+
     url = url.strip()
+
+    if not url or len(url) > 2048:
+        return None
+
+    if any(character.isspace() for character in url):
+        return None
 
     if not urlparse(url).scheme:
         url = "https://" + url
 
-    parsed = urlparse(url)
-
-    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+    try:
+        parsed = urlparse(url)
+        hostname = parsed.hostname
+        port = parsed.port
+    except ValueError:
         return None
 
-    if not parsed.hostname or "." not in parsed.hostname:
+    if parsed.scheme.lower() not in ("http", "https"):
         return None
 
-    features = extract_features(url)
+    if not parsed.netloc or not hostname or "." not in hostname:
+        return None
 
-    input_data = pd.DataFrame([features])
-    input_data = input_data.reindex(
-        columns=feature_names,
-        fill_value=0
-    )
+    if port is not None and not (1 <= port <= 65535):
+        return None
 
-    prediction = model.predict(input_data)[0]
-    probabilities = model.predict_proba(input_data)[0]
+    try:
+        features = extract_features(url)
 
-    phishing_index = list(model.classes_).index("phishing")
-    risk_score = probabilities[phishing_index] * 100
+        input_data = pd.DataFrame([features])
+        input_data = input_data.reindex(
+            columns=feature_names,
+            fill_value=0
+        )
+
+        prediction = model.predict(input_data)[0]
+        probabilities = model.predict_proba(input_data)[0]
+
+        phishing_index = list(model.classes_).index("phishing")
+        risk_score = probabilities[phishing_index] * 100
+
+    except (ValueError, TypeError, KeyError, IndexError):
+        return None
 
     return prediction, risk_score, features, url
 
@@ -510,6 +592,25 @@ def display_analysis(url):
         st.warning("Risk Level: Medium")
     else:
         st.info("Risk Level: Low")
+
+    # Additional heuristic security checks
+    st.subheader("Additional Security Checks")
+
+    security_result = analyze_url_security(cleaned_url)
+
+    if not security_result["is_valid"]:
+        st.error("URL security analysis could not be completed.")
+    else:
+        for warning in security_result["warnings"]:
+            if warning.startswith("No obvious suspicious"):
+                st.info(warning)
+            else:
+                st.warning("?? " + warning)
+
+        st.caption(
+            "These checks identify suspicious URL patterns using "
+            "heuristics. They do not verify the live website or guarantee safety."
+        )
 
     st.subheader("URL Feature Analysis")
 
@@ -628,6 +729,7 @@ qr_tab, url_tab = st.tabs([
 with qr_tab:
     st.markdown("### Scan a QR Code")
     st.write("Upload a QR code image to analyze its embedded URL.")
+    st.caption("Maximum upload size: 5 MB. Supported formats: PNG, JPG, JPEG, WEBP.")
 
     uploaded_file = st.file_uploader(
         "Upload QR Code Image",
@@ -636,24 +738,49 @@ with qr_tab:
     )
 
     if uploaded_file is not None:
-        st.image(
-            uploaded_file,
-            caption="Uploaded QR Code",
-            width=220
-        )
+        if uploaded_file.size > MAX_QR_UPLOAD_BYTES:
+            st.error("File is too large. Please upload an image smaller than 5 MB.")
 
-        if st.button("🔍 Scan QR Code", type="primary", key="scan_qr"):
-            with st.spinner("Scanning QR Code..."):
-                url = decode_qr_image(uploaded_file.getvalue())
+        else:
+            image_bytes = uploaded_file.getvalue()
 
-                if not url:
-                    st.error(
-                        "QR code could not be decoded. "
-                        "Try another QR image."
-                    )
+            try:
+                preview_array = np.frombuffer(image_bytes, np.uint8)
+                preview_image = cv2.imdecode(
+                    preview_array, cv2.IMREAD_COLOR
+                )
+
+                if preview_image is None:
+                    st.error("Invalid or corrupted image. Please upload a valid QR image.")
+
                 else:
-                    st.success("QR Code decoded successfully!")
-                    display_analysis(url)
+                    height, width = preview_image.shape[:2]
+
+                    if height * width > MAX_QR_IMAGE_PIXELS:
+                        st.error("Image dimensions are too large. Please upload a smaller image.")
+
+                    else:
+                        st.image(
+                            preview_image,
+                            caption="Uploaded QR Code",
+                            width=220
+                        )
+
+                        if st.button("?? Scan QR Code", type="primary", key="scan_qr"):
+                            with st.spinner("Scanning QR Code..."):
+                                url = decode_qr_image(image_bytes)
+
+                                if not url:
+                                    st.error(
+                                        "QR code could not be decoded. "
+                                        "Try another QR image."
+                                    )
+                                else:
+                                    st.success("QR Code decoded successfully!")
+                                    display_analysis(url)
+
+            except (ValueError, cv2.error):
+                st.error("Unable to process this image. Please try another file.")
 
 
 # Manual URL scanner
@@ -664,6 +791,7 @@ with url_tab:
     manual_url = st.text_input(
         "Enter website URL",
         placeholder="https://example.com",
+        max_chars=2048,
         key="manual_url"
     )
 
